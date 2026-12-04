@@ -15,6 +15,7 @@ import {
   LogOut,
   type LucideIcon,
   Megaphone,
+  MessageSquare,
   Phone,
   Plug,
   Settings,
@@ -146,6 +147,11 @@ const NAV_SECTIONS: SidebarNavSection[] = [
   {
     label: "MANAGE",
     items: [
+      {
+        title: "Text Messages",
+        url: "/messages",
+        icon: MessageSquare,
+      },
       {
         title: "Agent Runs",
         url: "/usage",
