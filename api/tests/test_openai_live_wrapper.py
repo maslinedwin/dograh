@@ -130,6 +130,32 @@ def test_live_turns_do_not_enable_local_interruptions():
 
 
 @pytest.mark.asyncio
+async def test_greeting_waits_for_background_websocket_before_seeding():
+    service = make_service()
+    connected = asyncio.Event()
+
+    async def connect_socket():
+        await connected.wait()
+        service._websocket = object()
+
+    startup = asyncio.create_task(connect_socket())
+    service._startup_connection_task = startup
+    greeting = asyncio.create_task(service._handle_initial_greeting(LLMContext(), "Hello."))
+    try:
+        await asyncio.sleep(0)
+        assert service._needs_session_config
+        service.send_client_event.assert_not_awaited()
+
+        connected.set()
+        await asyncio.wait_for(greeting, 1)
+        assert len(sent_events(service, "session.start")) == 1
+        assert not service._needs_session_config
+    finally:
+        connected.set()
+        await asyncio.gather(greeting, startup, return_exceptions=True)
+
+
+@pytest.mark.asyncio
 async def test_workflow_changes_update_backend_instructions_and_tools_without_restarting_voice():
     service = make_service()
     tool = FunctionSchema(

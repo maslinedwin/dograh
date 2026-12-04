@@ -178,6 +178,18 @@ class DograhOpenAILiveLLMService(
         )
         self._sent_backend_snapshot = snapshot
 
+    async def _send_session_config(self):
+        # An opening greeting can reach the service before the background
+        # WebSocket connects. Upstream clears its seeding flag before sending,
+        # so sending early would silently discard the only session.start.
+        startup = self._startup_connection_task
+        if startup is not None:
+            await asyncio.shield(startup)
+            if self._websocket is None or self._disconnecting:
+                return
+        if self._needs_session_config:
+            await super()._send_session_config()
+
     @opening_request
     async def _handle_context(self, context: LLMContext):
         if context is None:
