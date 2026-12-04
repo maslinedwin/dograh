@@ -97,6 +97,7 @@ async def test_model_dropdown_has_one_openai_provider_with_both_model_families()
     "model,service_type",
     [
         ("gpt-live-1", DograhOpenAILiveLLMService),
+        ("gpt-live-1.1", DograhOpenAILiveLLMService),
         ("gpt-realtime-2.1", DograhOpenAIRealtimeLLMService),
         ("gpt-realtime-2", DograhOpenAIRealtimeLLMService),
     ],
@@ -114,7 +115,7 @@ def test_saved_openai_provider_routes_by_model(model, service_type):
     )
     service = create_realtime_llm_service(config, SimpleNamespace())
     assert isinstance(service, service_type)
-    if model == "gpt-live-1":
+    if model in {"gpt-live-1", "gpt-live-1.1"}:
         assert config.realtime.voice == "marin"
         assert service._delegation.settings.model == "gpt-5.4-mini"
     else:
@@ -127,6 +128,16 @@ def test_live_turns_do_not_enable_local_interruptions():
     assert strategies.start[0]._enable_interruptions is False
     assert strategies.stop[0].wait_for_transcript is False
     assert OpenAIRealtimeLLMConfiguration(api_key="test").model == "gpt-realtime-2"
+
+
+def test_live_1_1_on_telnyx_detects_local_barge_in():
+    strategies, vad = _create_realtime_user_turn_config(
+        "openai_realtime", "gpt-live-1.1", telnyx=True
+    )
+    assert vad is not None
+    assert strategies.start[0]._enable_interruptions is True
+    _, browser_vad = _create_realtime_user_turn_config("openai_realtime", "gpt-live-1.1")
+    assert browser_vad is None
 
 
 @pytest.mark.asyncio

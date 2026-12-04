@@ -26,6 +26,7 @@ from api.services.configuration.registry import (
     ATLASCLOUD_API_BASE_URL,
     ELEVENLABS_DIALOGUE_TTS_MODEL_PATTERN,
     HOPPER_API_BASE_URL,
+    OPENAI_LIVE_MODELS,
     REGISTRY,
     BaseSTTConfiguration,
     ServiceProviders,
@@ -1654,7 +1655,7 @@ def create_realtime_llm_service(user_config, audio_config: "AudioConfig"):
         + (f", location={vertex_location}" if vertex_location else "")
     )
 
-    if provider == ServiceProviders.OPENAI_REALTIME.value and model == "gpt-live-1":
+    if provider == ServiceProviders.OPENAI_REALTIME.value and model in OPENAI_LIVE_MODELS:
         from api.services.pipecat.realtime.openai_live import DograhOpenAILiveLLMService
 
         return DograhOpenAILiveLLMService(

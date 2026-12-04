@@ -830,8 +830,9 @@ class SarvamLLMConfiguration(BaseChatLLMConfiguration):
     )
 
 
+OPENAI_LIVE_MODELS = ("gpt-live-1", "gpt-live-1.1")
 OPENAI_REALTIME_MODELS = [
-    "gpt-live-1",
+    *OPENAI_LIVE_MODELS,
     "gpt-realtime-2.1",
     "gpt-realtime-2.1-mini",
     "gpt-realtime-2",
@@ -909,7 +910,7 @@ class OpenAIRealtimeLLMConfiguration(BaseLLMConfiguration):
         description="Voice the model speaks in.",
         json_schema_extra={
             "examples": OPENAI_REALTIME_VOICES,
-            "model_options": {"gpt-live-1": OPENAI_LIVE_VOICES},
+            "model_options": {model: OPENAI_LIVE_VOICES for model in OPENAI_LIVE_MODELS},
             "allow_custom_input": True,
         },
     )
@@ -922,7 +923,7 @@ class OpenAIRealtimeLLMConfiguration(BaseLLMConfiguration):
         json_schema_extra={
             "examples": OPENAI_REALTIME_LANGUAGES,
             "allow_custom_input": True,
-            "hidden_for_models": ["gpt-live-1"],
+            "hidden_for_models": list(OPENAI_LIVE_MODELS),
         },
     )
     backend_model: str = Field(
@@ -935,7 +936,7 @@ class OpenAIRealtimeLLMConfiguration(BaseLLMConfiguration):
         json_schema_extra={
             "examples": ["gpt-5.4-mini"],
             "allow_custom_input": True,
-            "visible_for_models": ["gpt-live-1"],
+            "visible_for_models": list(OPENAI_LIVE_MODELS),
         },
     )
 
@@ -943,7 +944,7 @@ class OpenAIRealtimeLLMConfiguration(BaseLLMConfiguration):
         default="",
         max_length=4000,
         description="Public facts GPT-Live may use to answer routine questions without delegation.",
-        json_schema_extra={"visible_for_models": ["gpt-live-1"]},
+        json_schema_extra={"visible_for_models": list(OPENAI_LIVE_MODELS)},
     )
 
     @model_validator(mode="before")
@@ -951,7 +952,7 @@ class OpenAIRealtimeLLMConfiguration(BaseLLMConfiguration):
     def default_live_voice(cls, data):
         if (
             isinstance(data, dict)
-            and data.get("model") == "gpt-live-1"
+            and data.get("model") in OPENAI_LIVE_MODELS
             and not data.get("voice")
         ):
             return {**data, "voice": "marin"}

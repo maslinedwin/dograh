@@ -21,7 +21,7 @@ from api.schemas.workflow_configurations import (
     WorkflowConfigurationDefaults,
 )
 from api.services.call_concurrency import call_concurrency
-from api.services.configuration.registry import ServiceProviders
+from api.services.configuration.registry import OPENAI_LIVE_MODELS, ServiceProviders
 from api.services.integrations import (
     IntegrationRuntimeContext,
     create_runtime_sessions,
@@ -262,11 +262,23 @@ def _create_non_realtime_user_turn_stop_strategies(
     return [SpeechTimeoutUserTurnStopStrategy()]
 
 
-def _create_realtime_user_turn_config(provider: str, model: str | None = None):
+def _create_realtime_user_turn_config(
+    provider: str, model: str | None = None, *, telnyx: bool = False
+):
     """Return user turn strategies and optional local VAD for realtime providers."""
 
-    if provider == ServiceProviders.OPENAI_REALTIME.value and model == "gpt-live-1":
-        # Live keeps listening while speaking and handles barge-in itself.
+    if provider == ServiceProviders.OPENAI_REALTIME.value and model in OPENAI_LIVE_MODELS:
+        if telnyx and model == "gpt-live-1.1":
+            # Tell Telnyx to clear queued audio on caller speech. Live still
+            # receives the caller's audio continuously and chooses when to reply.
+            return (
+                UserTurnStrategies(
+                    start=[VADUserTurnStartStrategy(enable_interruptions=True)],
+                    stop=[SpeechTimeoutUserTurnStopStrategy(wait_for_transcript=False)],
+                ),
+                SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.25)),
+            )
+        # Other transports still rely on the model's own barge-in.
         return (
             UserTurnStrategies(
                 start=[ExternalUserTurnStartStrategy(enable_interruptions=False)],
@@ -996,7 +1008,9 @@ async def _run_pipeline_impl(
         # Realtime services still need user-turn tracking even when the model
         # itself owns speech generation and interruption behavior.
         user_turn_strategies, user_vad_analyzer = _create_realtime_user_turn_config(
-            user_config.realtime.provider, user_config.realtime.model
+            user_config.realtime.provider,
+            user_config.realtime.model,
+            telnyx=workflow_run.mode == WorkflowRunMode.TELNYX.value,
         )
     else:
         # Provider turn endings stay authoritative even when a word threshold
@@ -1048,7 +1062,7 @@ async def _run_pipeline_impl(
             # Live publishes final user transcripts before delegation starts.
             realtime_service_mode=not (
                 user_config.realtime.provider == ServiceProviders.OPENAI_REALTIME.value
-                and user_config.realtime.model == "gpt-live-1"
+                and user_config.realtime.model in OPENAI_LIVE_MODELS
             ),
         )
         user_context_aggregator, assistant_context_aggregator = context_aggregator
