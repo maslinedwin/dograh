@@ -939,6 +939,13 @@ class OpenAIRealtimeLLMConfiguration(BaseLLMConfiguration):
         },
     )
 
+    direct_answer_facts: str = Field(
+        default="",
+        max_length=4000,
+        description="Public facts GPT-Live may use to answer routine questions without delegation.",
+        json_schema_extra={"visible_for_models": ["gpt-live-1"]},
+    )
+
     @model_validator(mode="before")
     @classmethod
     def default_live_voice(cls, data):

@@ -1660,6 +1660,7 @@ def create_realtime_llm_service(user_config, audio_config: "AudioConfig"):
         return DograhOpenAILiveLLMService(
             api_key=api_key,
             backend_model=realtime_config.backend_model,
+            direct_answer_facts=realtime_config.direct_answer_facts,
             settings=DograhOpenAILiveLLMService.Settings(
                 model=model,
                 voice=voice or "marin",

@@ -130,6 +130,31 @@ def test_live_turns_do_not_enable_local_interruptions():
 
 
 @pytest.mark.asyncio
+async def test_configured_public_facts_are_available_to_the_live_voice():
+    config = EffectiveAIModelConfiguration.model_validate(
+        {
+            "is_realtime": True,
+            "realtime": {
+                "provider": "openai_realtime",
+                "api_key": "test-key",
+                "model": "gpt-live-1",
+                "direct_answer_facts": "Nowah helps with travel planning.",
+            },
+        }
+    )
+    service = create_realtime_llm_service(config, SimpleNamespace())
+    service.send_client_event = AsyncMock()
+    await service._update_settings(LLMSettings(system_instruction="Private workflow rules."))
+    await service._handle_context(LLMContext())
+    session = sent_events(service, "session.start")[0]["session"]
+
+    assert "Nowah helps with travel planning." in session["instructions"]
+    assert "Delegate requests that need an available lookup or tool" in session["instructions"]
+    assert "Private workflow rules." not in session["instructions"]
+    assert "Private workflow rules." in session["delegation"]["responses"]["instructions"]
+
+
+@pytest.mark.asyncio
 async def test_greeting_waits_for_background_websocket_before_seeding():
     service = make_service()
     connected = asyncio.Event()
